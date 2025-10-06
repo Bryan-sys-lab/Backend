@@ -9,7 +9,7 @@ from werkzeug.utils import secure_filename
 from functools import wraps
 from dotenv import load_dotenv
 
-from models import db, Project, Experience, Education, Social
+from models import db, Project, Experience, Education, Social, About
 
 # Load environment variables
 load_dotenv()
@@ -73,6 +73,7 @@ def get_projects():
         "description": p.description,
         "tech": p.tech,
         "link": p.link,
+        "github_link": p.github_link,
         "image": url_for('static', filename=f"uploads/{p.image}") if p.image else None,
         "files": [url_for('static', filename=f"uploads/{f}") for f in p.files] if p.files else []
     } for p in projects]), 200
@@ -84,6 +85,7 @@ def add_project():
     description = request.form.get("description")
     tech = request.form.getlist("tech[]") or request.form.get("tech")
     link = request.form.get("link")
+    github_link = request.form.get("github_link")
     image = request.files.get("image")
     files = request.files.getlist("files")
 
@@ -102,7 +104,7 @@ def add_project():
             file.save(os.path.join(app.config['UPLOAD_FOLDER'], f_name))
             file_paths.append(f_name)
 
-    new_project = Project(name=name, description=description, tech=tech, link=link, image=filename, files=file_paths)
+    new_project = Project(name=name, description=description, tech=tech, link=link, github_link=github_link, image=filename, files=file_paths)
     db.session.add(new_project)
     db.session.commit()
 
@@ -112,6 +114,7 @@ def add_project():
         "description": new_project.description,
         "tech": new_project.tech,
         "link": new_project.link,
+        "github_link": new_project.github_link,
         "image": url_for('static', filename=f"uploads/{filename}") if filename else None,
         "files": [url_for('static', filename=f"uploads/{f}") for f in file_paths]
     }), 201
@@ -137,6 +140,7 @@ def update_project(project_id):
     project.description = data.get("description", project.description)
     project.tech = data.get("tech", project.tech)
     project.link = data.get("link", project.link)
+    project.github_link = data.get("github_link", project.github_link)
     db.session.commit()
     return jsonify({"message": "Project updated"}), 200
 
@@ -320,6 +324,63 @@ def update_social(social_id):
     social.icon = data.get("icon", social.icon)
     db.session.commit()
     return jsonify({"message": "Social updated"}), 200
+
+# === ABOUT ===
+@app.route("/api/About", methods=["GET"])
+def get_about():
+    abouts = About.query.all()
+    return jsonify([{
+        "id": a.id,
+        "title": a.title,
+        "content": a.content,
+        "icon": a.icon,
+        "category": a.category
+    } for a in abouts]), 200
+
+@app.route("/api/About", methods=["POST"])
+@require_auth
+def add_about():
+    data = request.get_json() if request.is_json else request.form
+
+    about = About(
+        title=data["title"],
+        content=data.get("content"),
+        icon=data.get("icon"),
+        category=data.get("category")
+    )
+    db.session.add(about)
+    db.session.commit()
+    return jsonify({
+        "id": about.id,
+        "title": about.title,
+        "content": about.content,
+        "icon": about.icon,
+        "category": about.category
+    }), 201
+
+@app.route("/api/About/<int:about_id>", methods=["DELETE"])
+@require_auth
+def delete_about(about_id):
+    about = About.query.get(about_id)
+    if not about:
+        return jsonify({"error": "About not found"}), 404
+    db.session.delete(about)
+    db.session.commit()
+    return jsonify({"message": "About deleted"}), 200
+
+@app.route("/api/About/<int:about_id>", methods=["PUT"])
+@require_auth
+def update_about(about_id):
+    about = About.query.get(about_id)
+    if not about:
+        return jsonify({"error": "About not found"}), 404
+    data = request.get_json()
+    about.title = data.get("title", about.title)
+    about.content = data.get("content", about.content)
+    about.icon = data.get("icon", about.icon)
+    about.category = data.get("category", about.category)
+    db.session.commit()
+    return jsonify({"message": "About updated"}), 200
 
 # === CONTACT ===
 @app.route("/api/Contact", methods=["POST"])
